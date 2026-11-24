@@ -1,24 +1,31 @@
-import { NavLink } from 'react-router-dom';
-
 interface NotesHeaderProps {
+  sidebar: {
+    open: () => void;
+    close: () => void;
+  };
   onNewNote: () => void;
 }
 
-export function NotesHeader({
+export default function NotesHeader({
+  sidebar,
   onNewNote,
-}: NotesHeaderProps) {
-  const navClass = ({ isActive }: { isActive: boolean }) =>
-    [ 'rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
-      isActive
-        ? 'border-violet-300 bg-violet-100 text-violet-800'
-        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-100',
-    ].join(' ');
-
+}: Readonly<NotesHeaderProps>) {
   return (
-    <header className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <h1 className="text-xl font-bold sm:text-2xl">
-        Pro Dev Notes
-      </h1>
+    <header className="bg-(--header-bg) w-full text-white flex items-center justify-between gap-3 py-2 px-3 lg:px-4 z-30 lg:min-h-16">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="max-sm:hidden text-xl font-bold sm:text-2xl">
+          📚 Pro Dev Notes
+        </h1>
+
+        <button
+          type="button"
+          onClick={onNewNote}
+          className="rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-700"
+        >
+          + Nueva nota
+        </button>
+
+        {/*
       <nav
         aria-label="Navegación principal"
         className="flex flex-wrap items-center gap-2"
@@ -38,6 +45,18 @@ export function NotesHeader({
           + Nueva nota
         </button>
       </nav>
+      */}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => sidebar.open()}
+        aria-label="Abrir explorador"
+        aria-expanded={false}
+        className="text-xl lg:hidden"
+      >
+        ☰
+      </button>
     </header>
   );
 }

@@ -25,7 +25,7 @@ export const NoteLinkMark = Mark.create({
         HTMLAttributes,
         {
           'data-note-link': 'true',
-          class: 'cursor-pointer rounded px-1 text-violet-700 underline decoration-violet-400 hover:bg-violet-100',
+          class: 'note-link',
         },
       ),
       0,

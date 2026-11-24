@@ -1,80 +1,419 @@
 @import "tailwindcss";
 
-* {
-  box-sizing: border-box;
+* {box-sizing: border-box;}
+
+/* =====================================
+   DESIGN TOKENS - PRIMITIVOS
+   ===================================== */
+:root {
+  /* Base */
+  --color-white: #FFFFFF;
+
+  /* Primary - Violet */
+  --color-primary-100: #EDE9FE;
+  --color-primary-200: #DDD6FE;
+  --color-primary-300: #C4B5FD;
+  --color-primary-400: #A78BFA;
+  --color-primary-500: #8B5CF6;
+  --color-primary-600: #7C3AED;
+  --color-primary-700: #6D28D9;
+  --color-primary-800: #5B21B6;
+
+  /* Gray */
+  --color-gray-50:  #F8FAFC;
+  --color-gray-100: #F1F5F9;
+  --color-gray-200: #E2E8F0;
+  --color-gray-300: #CBD5E1;
+  --color-gray-400: #94A3B8;
+  --color-gray-500: #64748B;
+  --color-gray-600: #475569;
+  --color-gray-700: #334155;
+  --color-gray-800: #1E293B;
+  --color-gray-900: #0F172A;
+
+  /* Dark Purple - Surfaces */
+  --color-dark-900: #100D1B;
+  --color-dark-800: #1C172B;
+  --color-dark-700: #241D35;
+  --color-dark-600: #302640;
+  --color-dark-500: #453756;
+
+  /* Dark Violet */
+  --color-violet-dark-900: #1E1B4B;
+  --color-violet-dark-700: #35264F;
+  --color-violet-dark-600: #44326A;
+
+  /* Border Radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Transitions */
+  --transition-fast: 150ms ease;
+  --transition-normal: 200ms ease;
 }
 
+/* =====================================
+   LIGHT THEME - SEMÁNTICOS
+   ===================================== */
+:root {
+  color-scheme: light;
+
+  /* Layout */
+  --app-bg: var(--color-gray-300);
+  --sidebar-bg: var(--color-gray-100);
+  --header-bg: var(--color-gray-600);
+  --surface-bg: var(--color-white);
+  --surface-hover: var(--color-gray-200);
+
+  /* Text */
+  --text-primary: var(--color-gray-900);
+  --text-secondary: var(--color-gray-600);
+  --text-muted: var(--color-gray-500);
+  --text-basic: var(--color-violet-dark-900);
+
+  /* Buttons */
+  --btn-1-bg: var(--color-primary-600);
+  --btn-1-hover: var(--color-primary-700);
+  --btn-1-text: var(--color-white);
+  
+  --btn-2-bg: var(--color-primary-200);
+  --btn-2-hover: var(--color-primary-300);
+  
+  --btn-4-bg: var(--color-primary-300);
+  --btn-4-hover: var(--color-primary-500);
+  
+  --btn-3-bg: var(--color-gray-100);
+  --btn-3-hover: var(--color-gray-200);
+  --btn-3-text: var(--color-gray-900);
+
+  /* Shadows */
+  --shadow-1: var(--color-primary-300);
+  --shadow-2: var(--color-gray-400);
+
+  /* Selection */
+  --item-selected-bg: var(--color-primary-100);
+  --item-selected-text: var(--color-primary-800);
+
+  /* Borders */
+  --border-default: var(--color-gray-200);
+  --border-strong: var(--color-gray-300);
+
+  /* Focus */
+  --color-focus: var(--color-primary-600);
+
+  /* Inputs */
+  --input-bg: var(--color-white);
+  --input-text: var(--color-gray-900);
+  --input-border: var(--color-gray-300);
+  --input-placeholder: var(--color-gray-500);
+
+  /* Editor - TipTap */
+  --color-editor-bg: var(--color-white);
+  --color-editor-text: var(--color-gray-900);
+  --color-editor-border: var(--color-gray-200);
+
+  /* Code */
+  --color-code-bg: var(--color-gray-100);
+  --color-code-text: var(--color-gray-700);
+
+  /* Blockquote */
+  --color-blockquote-border: var(--color-primary-600);
+  --color-blockquote-text: var(--color-gray-600);
+
+  /* Enlaces internos */
+  --note-link-bg: var(--color-primary-100);
+  --note-link-hover-bg: var(--color-primary-200);
+  --note-link-text: var(--color-primary-800);
+
+  /* Búsqueda en el editor */
+  --search-match-bg: rgb(250 204 21 / 0.4);
+  --search-match-current-bg: rgb(251 146 60 / 0.55);
+  --search-match-current-outline: rgb(234 88 12);
+
+  /* Estados */
+  --danger-text: #b91c1c;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+  --warning-text: #92400e;
+  --warning-bg: #fffbeb;
+  --warning-border: #fcd34d;
+  --success-text: #15803d;
+}
+
+/* =====================================
+   DARK THEME - MIDNIGHT PURPLE
+   ===================================== */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Layout */
+  --app-bg: var(--color-dark-900);
+  --sidebar-bg: var(--color-dark-700);
+  --header-bg: var(--color-dark-800);
+  --surface-bg: var(--color-dark-800);
+  --surface-hover: var(--color-dark-600);
+
+  /* Text */
+  --text-primary: var(--color-gray-100);
+  --text-secondary: var(--color-gray-300);
+  --text-muted: var(--color-gray-400);
+  --text-basic: var(--color-white);
+
+  /* Buttons */
+  --btn-1-bg: var(--color-primary-400);
+  --btn-1-hover: var(--color-primary-300);
+  --btn-1-text: var(--color-violet-dark-900);
+  
+  --btn-2-bg: var(--color-violet-dark-700);
+  --btn-2-hover: var(--color-violet-dark-600);
+
+  --btn-4-bg: var(--color-primary-800);
+  --btn-4-hover: var(--color-primary-700);
+  
+  --btn-3-bg: var(--color-dark-600);
+  --btn-3-hover: var(--color-dark-500);
+  --btn-3-text: var(--color-gray-100);
+
+  /* Shadows */
+  --shadow-1: var(--color-white);
+  --shadow-2: var(--color-gray-300);
+
+  /* Selection */
+  --item-selected-bg: var(--color-violet-dark-700);
+  --item-selected-text: var(--color-primary-200);
+
+  /* Borders */
+  --border-default: var(--color-dark-500);
+  --border-strong: var(--color-dark-600);
+
+  /* Focus */
+  --color-focus: var(--color-primary-400);
+
+  /* Inputs */
+  --input-bg: var(--color-dark-800);
+  --input-text: var(--color-gray-100);
+  --input-border: var(--color-dark-500);
+  --input-placeholder: var(--color-gray-400);
+
+  /* Editor - TipTap */
+  --color-editor-bg: var(--color-dark-800);
+  --color-editor-text: var(--color-gray-100);
+  --color-editor-border: var(--color-dark-500);
+
+  /* Code */
+  --color-code-bg: var(--color-dark-900);
+  --color-code-text: var(--color-primary-200);
+
+  /* Blockquote */
+  --color-blockquote-border: var(--color-primary-400);
+  --color-blockquote-text: var(--color-gray-300);
+
+  /* Enlaces internos */
+  --note-link-bg: var(--color-violet-dark-700);
+  --note-link-hover-bg: var(--color-dark-500);
+  --note-link-text: var(--color-primary-200);
+
+  /* Búsqueda en el editor */
+  --search-match-bg: rgb(250 204 21 / 0.3);
+  --search-match-current-bg: rgb(251 146 60 / 0.55);
+  --search-match-current-outline: rgb(251 146 60);
+
+  /* Estados */
+  --danger-text: #fca5a5;
+  --danger-bg: rgb(239 68 68 / 0.12);
+  --danger-border: rgb(239 68 68 / 0.4);
+  --warning-text: #fcd34d;
+  --warning-bg: rgb(245 158 11 / 0.12);
+  --warning-border: rgb(245 158 11 / 0.4);
+  --success-text: #86efac;
+}
+
+/* =====================================
+   GLOBAL STYLES
+   ===================================== */
 body {
   margin: 0;
+  height: 100dvh;
+  overflow: hidden;
   font-family: Arial, sans-serif;
-}
-button,
-input,
-textarea {
-  font: inherit;
+  background: var(--app-bg);
+  color: var(--text-primary);
 }
 
+/* =====================================
+   INPUTS
+   ===================================== */
 input,
 textarea {
-  padding: 8px;
-  border: 2px solid #9b9b9b;
+  /* padding: 8px; */
+  background: var(--input-bg);
+  transition: border-color var(--transition-fast);
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: var(--input-placeholder);
+}
+
+/* button:focus, */
 input:focus,
 textarea:focus {
   outline: none;
-  border: 2px solid #1b1b1b; 
 }
 
-
+/* =====================================
+   BUTTONS
+   ===================================== */
 button {
-  padding: 6px 10px;
+  /* padding: 6px 10px; */
   cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
 
-
-
-/** TipTap Editor Styles */
+/* =====================================
+   TIPTAP EDITOR
+   ===================================== */
 .tiptap {
-  min-height: 400px;
-  padding: 12px;
-
-  border: 2px solid #999;
-
+  /* Escala fluida: cómoda en mobile y sin crecer de más en pantallas grandes. */
+  font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  line-height: 1.7;
+  min-height: 45dvh;
+  padding: 0.75rem 0 2rem;
+  color: var(--color-editor-text);
   outline: none;
+  caret-color: var(--color-focus);
+  overflow-wrap: anywhere;
 }
 
-.tiptap:focus {
-  border-color: #333;
+.tiptap > * + * {
+  margin-top: 0.75em;
 }
 
+/* Placeholder */
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--input-placeholder);
+  pointer-events: none;
+}
+
+/* Headings */
 .tiptap h1 {
-  font-size: 2rem;
+  font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .tiptap h2 {
-  font-size: 1.5rem;
+  font-size: clamp(1.3rem, 1.15rem + 0.6vw, 1.6rem);
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .tiptap h3 {
-  font-size: 1.25rem;
+  font-size: clamp(1.15rem, 1.05rem + 0.4vw, 1.3rem);
+  font-weight: 600;
+  line-height: 1.35;
 }
 
+/* Blockquote */
 .tiptap blockquote {
-  border-left: 4px solid #999;
+  border-left: 3px solid var(--color-blockquote-border);
   padding-left: 12px;
+  color: var(--color-blockquote-text);
 }
 
+/* Code Block */
 .tiptap pre {
-  padding: 12px;
-  background: #eee;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-code-bg);
+  color: var(--color-code-text);
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+.tiptap pre code {
+  overflow-wrap: normal;
 }
 
 .tiptap code {
-  font-family: monospace;
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 0.9em;
 }
 
+.tiptap :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-sm);
+  background: var(--color-code-bg);
+  color: var(--color-code-text);
+}
+
+/* Separador de escena */
+.tiptap hr {
+  margin: 1.5em 0;
+  border: 0;
+  border-top: 1px solid var(--color-editor-border);
+}
+
+/* Resaltado: color fijo para que sea legible también en dark mode */
+.tiptap mark {
+  padding: 0 0.1em;
+  border-radius: 2px;
+  color: var(--color-gray-900);
+}
+
+.tiptap a {
+  color: var(--color-focus);
+  text-decoration: underline;
+}
+
+/* Enlaces internos */
+.tiptap .note-link {
+  cursor: pointer;
+  padding: 0 0.3em;
+  border-radius: var(--radius-sm);
+  background: var(--note-link-bg);
+  color: var(--note-link-text);
+  text-decoration: underline;
+  text-decoration-color: var(--color-focus);
+  text-underline-offset: 2px;
+}
+
+.tiptap .note-link:hover {
+  background: var(--note-link-hover-bg);
+}
+
+/* Texto que se está usando para buscar una nota (@ o [[) */
+.tiptap .note-suggestion {
+  border-radius: var(--radius-sm);
+  background: var(--note-link-bg);
+  color: var(--note-link-text);
+}
+
+/* Búsqueda */
+.tiptap .search-match {
+  border-radius: 2px;
+  background: var(--search-match-bg);
+}
+
+.tiptap .search-match-current {
+  background: var(--search-match-current-bg);
+  outline: 1px solid var(--search-match-current-outline);
+}
+
+/* Lists */
 .tiptap ul {
   list-style: disc;
   padding-left: 30px;

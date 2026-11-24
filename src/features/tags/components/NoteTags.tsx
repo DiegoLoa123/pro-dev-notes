@@ -1,4 +1,9 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Check, Hash, Plus, Tag as TagIcon, X } from 'lucide-react';
+
+import { Popover } from '../../../shared/components/Popover';
 import type { Tag } from '../domain/Tag';
 import { tagService } from '../services/tag.service';
 
@@ -7,65 +12,123 @@ interface NoteTagsProps {
   tags: Tag[];
 }
 
-export function NoteTags({noteId, tags}: NoteTagsProps) {
-  const noteTags = useLiveQuery(() => tagService.getTagsByNote(noteId), [noteId], [],);
+const notifyError = (error: unknown, fallback: string) => {
+  console.error(error);
+  window.alert(error instanceof Error ? error.message : fallback);
+};
+
+export function NoteTags({ noteId, tags }: Readonly<NoteTagsProps>) {
+  const noteTags = useLiveQuery(() => tagService.getTagsByNote(noteId), [noteId], []);
+  const [newTagName, setNewTagName] = useState('');
+
   const selectedIds = new Set(noteTags.map((tag) => tag.id));
 
-  const handleChange =
-    async (tag: Tag, checked: boolean) => {
-      try {
-        if (checked) {
-          await tagService.addTagToNote(noteId, tag.id);
-        } else {
-          await tagService.removeTagFromNote(noteId, tag.id);
-        }
-      } catch (error) {
-        console.error(error);
-        window.alert(
-          error instanceof Error
-            ? error.message : 'No se pudo modificar el tag.',
-        );
-      }
-    };
+  const toggleTag = async (tag: Tag, checked: boolean) => {
+    try {
+      if (checked) await tagService.addTagToNote(noteId, tag.id);
+      else await tagService.removeTagFromNote(noteId, tag.id);
+    } catch (error) {
+      notifyError(error, 'No se pudo modificar el tag.');
+    }
+  };
+
+  const createAndAttach = async (event: FormEvent) => {
+    event.preventDefault();
+    const name = newTagName.trim();
+    if (!name) return;
+
+    try {
+      const created = await tagService.createTag(name);
+      await tagService.addTagToNote(noteId, created.id);
+      setNewTagName('');
+    } catch (error) {
+      notifyError(error, 'No se pudo crear el tag.');
+    }
+  };
 
   return (
-    <div className="mt-3 rounded-md border p-3">
-      <p className="mb-2 text-sm font-medium">
-        Tags de la nota
-      </p>
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Etiquetas de la nota">
+      {noteTags.map((tag) => (
+        <span
+          key={tag.id}
+          className="inline-flex max-w-full items-center gap-0.5 rounded-full bg-(--item-selected-bg) py-0.5 pr-1 pl-2 text-xs font-medium text-(--item-selected-text)"
+        >
+          <span className="truncate">#{tag.name}</span>
+          <button
+            type="button"
+            aria-label={`Quitar etiqueta ${tag.name}`}
+            onClick={() => { void toggleTag(tag, false); }}
+            className="grid size-5 place-items-center rounded-full hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-(--color-focus)"
+          >
+            <X size={12} aria-hidden="true" />
+          </button>
+        </span>
+      ))}
 
-      {tags.length === 0 && (
-        <p className="text-sm text-gray-500">
-          Primero crea un tag.
-        </p>
-      )}
-
-      <div className=" flex flex-wrap gap-2 " >
-        {tags.map(
-          (tag) => {
-            const checked = selectedIds.has(tag.id);
-            return (
-              <label
-                key={tag.id}
-                className={`cursor-pointer rounded-full border px-3 py-1 text-sm
-                  ${checked
-                    ? 'border-violet-500 bg-violet-100 text-violet-700'
-                    : 'border-gray-300 hover:bg-gray-100'
-                  }
-                `}
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={(event) => {void handleChange(tag, event.target.checked)}}
-                  className="sr-only"
-                />
-                #{tag.name}
-              </label>
-            );
-          },
+      <Popover
+        panelWidth={240}
+        trigger={({ open, toggle }) => (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={toggle}
+            className="inline-flex items-center gap-1 rounded-full border border-dashed border-(--border-strong) px-2.5 py-1 text-xs font-medium text-(--text-secondary) hover:border-(--color-focus) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-(--color-focus)"
+          >
+            <TagIcon size={13} aria-hidden="true" />
+            {noteTags.length === 0 ? 'Añadir etiqueta' : 'Etiquetas'}
+          </button>
         )}
-      </div>
+      >
+        {() => (
+          <div role="dialog" aria-label="Gestionar etiquetas">
+            {tags.length === 0 ? (
+              <p className="px-2 py-1.5 text-sm text-(--text-muted)">Todavía no hay etiquetas.</p>
+            ) : (
+              <ul className="max-h-56 overflow-y-auto">
+                {tags.map((tag) => {
+                  const checked = selectedIds.has(tag.id);
+                  return (
+                    <li key={tag.id}>
+                      <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-(--surface-hover) sm:py-1.5">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(event) => { void toggleTag(tag, event.target.checked); }}
+                          className="sr-only peer"
+                        />
+                        <span className="grid size-4 shrink-0 place-items-center rounded border border-(--border-strong) text-(--btn-1-text) peer-checked:border-(--btn-1-bg) peer-checked:bg-(--btn-1-bg) peer-focus-visible:outline-2 peer-focus-visible:outline-(--color-focus)">
+                          {checked && <Check size={12} aria-hidden="true" />}
+                        </span>
+                        <Hash size={13} aria-hidden="true" className="shrink-0 text-(--text-muted)" />
+                        <span className="truncate">{tag.name}</span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <form onSubmit={(event) => { void createAndAttach(event); }} className="mt-1 flex items-center gap-1 border-t border-(--border-default) pt-1.5">
+              <input
+                value={newTagName}
+                onChange={(event) => setNewTagName(event.target.value)}
+                placeholder="Nueva etiqueta"
+                aria-label="Nombre de la nueva etiqueta"
+                className="min-w-0 flex-1 rounded-md border border-(--input-border) px-2 py-1.5 text-sm text-(--input-text) focus:border-(--color-focus)"
+              />
+              <button
+                type="submit"
+                aria-label="Crear etiqueta"
+                disabled={!newTagName.trim()}
+                className="grid size-8 shrink-0 place-items-center rounded-md bg-(--btn-1-bg) text-(--btn-1-text) hover:bg-(--btn-1-hover)"
+              >
+                <Plus size={16} aria-hidden="true" />
+              </button>
+            </form>
+          </div>
+        )}
+      </Popover>
     </div>
   );
 }

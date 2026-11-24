@@ -1,310 +1,494 @@
-import { Navigate, useLocation, useNavigate, } from 'react-router-dom';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 
+import { useNoteEditorState } from '../../editor/hooks/useNoteEditorState';
 import type { Note } from '../domain/Note';
 import { noteService } from '../services/note.service';
-import { NoteEditor } from '../../editor/components/NoteEditor';
 import { folderService } from '../../folders/services/folder.service';
-//import { FolderSidebar } from '../../folders/components/FolderSidebar';
-//import { TagManager } from '../../tags/components/TagManager';
 import { tagService } from '../../tags/services/tag.service';
-import { NoteTags } from '../../tags/components/NoteTags';
-
 import { interlinkService } from '../../interlinks/services/interlink.service';
 
-import { AppShell } from '../../../shared/layouts/AppShell';
-import { NotesHeader } from './NotesHeader';
-import { NotesSidebar } from './NotesSidebar';
+import NotesHeader from './NotesHeader';
+import MenuSidebar from './MenuSidebar';
+import NoteContent from './NoteContent';
 
-//type ViewMode = | 'notes' | 'trash';
+type ViewMode = | 'notes' | 'trash';
+
+interface DraftSnapshot {
+  /** Identifica la instancia de edición; evita que termine un save de otra nota. */
+  session: number;
+  revision: number;
+  noteId: string | null;
+  title: string;
+  content: string;
+  dirty: boolean;
+}
+
+const hasRealContent = (html: string): boolean => html
+  .replace(/<[^>]*>/g, '')
+  .replace(/&nbsp;/g, ' ')
+  .trim().length > 0;
 
 export function NoteManager() {
   //const [viewMode, setViewMode] = useState<'notes' | 'trash'>('notes');
-  const location = useLocation();
   const navigate = useNavigate();
-  const viewMode = location.pathname === '/trash' ? 'trash' : 'notes';
+  const location = useLocation();
+  const params = useParams<'notePathId' | 'noteId'>();
 
-  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
-  const [notesTitle, setNotesTitle] = useState('');
-  const [notesContent, setNotesContent] = useState('');
-  const [isDirty, setIsDirty] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const viewMode: ViewMode = location.pathname.startsWith('/trash') ? 'trash' : 'notes';
+  const routeIdMatch = /^\/(?:notes|trash)\/([^/]+)\/?$/.exec(location.pathname);
+  const routeNoteId = params.notePathId ?? params.noteId ?? routeIdMatch?.[1] ?? null;
 
-  const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const {
+    selectedNoteId, setSelectedNoteId,
 
-  const [backHistory, setBackHistory] = useState<string[]>([]);
-  const [forwardHistory, setForwardHistory] = useState<string[]>([]);
-  const [isReadMode, setIsReadMode] = useState(false);
+    notesTitle, setNotesTitle,
+    notesContent, setNotesContent,
 
-  //undefined = todas | null = sin carpeta | string = folderId
+    isDirty, setIsDirty,
+    isSaving, setIsSaving,
+    saveError, setSaveError,
+    isReadMode, setIsReadMode,
+
+    backHistory, setBackHistory,
+    forwardHistory, setForwardHistory,
+
+    resetEditor,
+    handleTitleChange,
+    handleContentChange,
+  } = useNoteEditorState();
+
+  // Los undefined de useLiveQuery significan "cargando", no "sin notas".
+  const notesResult = useLiveQuery(() => noteService.getNotes(), []);
+  const deletedNotesResult = useLiveQuery(() => noteService.getDeletedNotes(), []);
+  const foldersResult = useLiveQuery(() => folderService.getFolders(), []);
+  const tagsResult = useLiveQuery(() => tagService.getTags(), []);
+
+  const notes = notesResult ?? [];
+  const deletedNotes = deletedNotesResult ?? [];
+  const folders = foldersResult ?? [];
+  const tags = tagsResult ?? [];
+
   const [folderFilter, setFolderFilter] = useState<string | null | undefined>(undefined);
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
+  const [isBusy, setIsBusy] = useState<boolean>(false);
+  const [editorEpoch, setEditorEpoch] = useState<number>(0);
 
-  const notes = useLiveQuery(() => noteService.getNotes(), [], [],);
-  const deletedNotes = useLiveQuery(() => noteService.getDeletedNotes(), [], [],);
-  const folders = useLiveQuery(() => folderService.getFolders(), [], [],);
-  const tags = useLiveQuery(() => tagService.getTags(), [], [],);
+  
+  const sidebar = {
+    close: () => { setSidebarOpen(false) },
+    open: () => { setSidebarOpen(true) },
+  }
+
+  const folderFilterRef = useRef(folderFilter);
+  const selectFolder = (id: string | null | undefined) => {
+    folderFilterRef.current = id;
+    setFolderFilter(id);
+  };
+
+  // Ref de coordinación asíncrona: NO es una segunda fuente de estado visual.
+  // Se actualiza en los eventos antes de que React termine de renderizar.
+  const draftRef = useRef<DraftSnapshot>({
+    session: 0, revision: 0, noteId: null, title: '', content: '', dirty: false,
+  });
+  const savePromiseRef = useRef<Promise<void> | null>(null);
+  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const transitionLockedRef = useRef(false);
+  const hydratedPathRef = useRef<string | null>(null);
 
   const noteIdsByTag = useLiveQuery(() =>
     tagFilter
       ? tagService.getNoteIdsByTag(tagFilter)
       : Promise.resolve<string[]>([]),
-    [tagFilter], [],
-  );
-
-  const brokenLinks =
-    useLiveQuery(
-      () => selectedNoteId
-        ? interlinkService.getBrokenLinks(selectedNoteId)
-        : Promise.resolve([]),
-      [selectedNoteId, notesContent], [],
-    );
+  [tagFilter], []);
 
   const visibleNotes = useMemo(() => {
-    let result = notes;
-
-    // FILTRO POR CARPETA
-    if (folderFilter === null) {
-      result = result.filter((note) => note.folderId === null);
-    } else if (folderFilter !== undefined) {
-      result = result.filter((note) => note.folderId === folderFilter);
-    }
-
-    // FILTRO POR TAG
-    if (tagFilter !== null) {
-      const noteIds = new Set(noteIdsByTag);
-      result = result.filter((note) => noteIds.has(note.id));
-    }
-    return result;
-  }, [notes, folderFilter, tagFilter, noteIdsByTag]);
-
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const selectedNote = notes.find((note) => note.id === selectedNoteId) ?? null;
-  const selectedDeletedNote = deletedNotes.find((note) => note.id === selectedNoteId) ?? null;
-
-  const resetEditor = () => {
-    // Cancela cualquier autosave pendiente
-    if (saveTimeoutRef.current) {
+    if (!tagFilter) return notes;
+    const allowedIds = new Set(noteIdsByTag);
+    return notes.filter((n) => allowedIds.has(n.id));
+  }, [notes, tagFilter, noteIdsByTag]);
+  
+  const cancelAutosaveTimer = useCallback(() => {
+    if (saveTimeoutRef.current !== null) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
     }
+  }, []);
 
-    setSelectedNoteId(null);
-    setNotesTitle('');
-    setNotesContent('');
-    setIsDirty(false);
-    setIsSaving(false);
-  };
-
-  const handleNewNote = () => {
+  const clearEditor = useCallback(() => {
+    cancelAutosaveTimer();
+    draftRef.current = {
+      session: draftRef.current.session + 1,
+      revision: 0, noteId: null, title: '', content: '', dirty: false,
+    };
     resetEditor();
-    //setViewMode('notes');
-    navigate('/notes');
-  };
-
-  const handleSelectNote = (
-    note: Note,
-  ) => {
+    setEditorEpoch(value => value + 1); // Limpia también el documento interno de TipTap.
+  }, [cancelAutosaveTimer, resetEditor]);
+  
+  const activateNote = useCallback((note: Note, readOnly = false) => {
+    cancelAutosaveTimer();
+    draftRef.current = {
+      session: draftRef.current.session + 1,
+      revision: 0, noteId: note.id,
+      title: note.title, content: note.content, dirty: false,
+    };
     setSelectedNoteId(note.id);
     setNotesTitle(note.title);
     setNotesContent(note.content);
-
     setIsDirty(false);
+    setIsSaving(false);
+    setSaveError(null);
+    setIsReadMode(readOnly);
+    setEditorEpoch(value => value + 1);
+  }, [
+    cancelAutosaveTimer,
+    setSelectedNoteId,
+    setNotesTitle,
+    setNotesContent,
+    setIsDirty,
+    setIsSaving,
+    setSaveError,
+    setIsReadMode
+  ]);
 
-    setIsReadMode(false);
-    setBackHistory([]);
-    setForwardHistory([]);
+  const editTitle = (value: string) => {
+    if (value === draftRef.current.title) return;
+    draftRef.current = {
+      ...draftRef.current,
+      revision: draftRef.current.revision + 1,
+      title: value, dirty: true,
+    };
+    handleTitleChange(value);
   };
 
-  const handleTitleChange = (
-    value: string,
-  ) => {
-    setNotesTitle(value);
-    setIsDirty(true);
+  const editContent = (value: string) => {
+    // Solo un cambio real del usuario ensucia el borrador (nunca el montaje/normalización del editor).
+    if (value === draftRef.current.content) return;
+    draftRef.current = {
+      ...draftRef.current,
+      revision: draftRef.current.revision + 1,
+      content: value, dirty: true,
+    };
+    handleContentChange(value);
   };
-
-  const handleContentChange = (
-    value: string,
-  ) => {
-    setNotesContent(value);
-    setIsDirty(true);
-  };
-
-  const hasRealContent = (html: string): boolean => {
-    const text = html
-      .replace(/<[^>]*>/g, '')
-      .replace(/&nbsp;/g, ' ')
-      .trim();
-    return text.length > 0;
-  };
-
-  const saveCurrentNote =
-    async () => {
-      if (!isDirty) return;
-      if (!selectedNoteId && !notesContent.trim()) return;
-      if (!selectedNoteId && !hasRealContent(notesContent)) return;
-      // Una nota nueva necesita contenido real, el título no es suficiente.
-
-      setIsSaving(true);
-
-      try {
-        if (selectedNoteId) {
-          await noteService.updateNote(
-            selectedNoteId,
-            { title: notesTitle, content: notesContent },
-          );
-          await interlinkService.syncFromContent(selectedNoteId, notesContent);
-
-        } else {
-          const initialFolderId = typeof folderFilter === 'string' ? folderFilter : null;
-          const newNote = await noteService.createNote(notesTitle, notesContent, initialFolderId);
-          await interlinkService.syncFromContent(newNote.id, notesContent);
-
-          setSelectedNoteId(newNote.id);
-          setNotesTitle(newNote.title);
-          setNotesContent(newNote.content);
-        }
-        setIsDirty(false);
-
-      } catch (error) {
-        console.error('Error guardando nota:', error)
-      } finally { setIsSaving(false) }
-    };
-
-  useEffect(() => {
-    if (!isDirty) return;
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => {
-      void saveCurrentNote()
-    }, 1000);
-
-    return () => {
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    };
-  }, [notesTitle, notesContent, isDirty, selectedNoteId]);
-
-  const handleMoveToTrash =
-    async () => {
-      if (!selectedNoteId) return;
-      await noteService.moveToTrash(selectedNoteId);
-      resetEditor();
-    };
-
-  const handleRestore =
-    async (noteId: string) => {
-      await noteService.restoreNote(noteId);
-      resetEditor();
-    };
-
-  const handleDeletePermanently =
-    async (noteId: string) => {
-      const confirmed = window.confirm('¿Eliminar esta nota definitivamente?');
-      if (!confirmed) return;
-      //await tagService.deleteNoteRelations(noteId);
-      await noteService.deletePermanently(noteId);
-      resetEditor();
-    };
-
-  const handleChangeView = (mode: 'notes' | 'trash') => {
-    //setViewMode(mode);
-    resetEditor();
-    navigate(mode === 'notes' ? '/notes' : '/trash');
-  };
-
-  const handleMoveNote =
-    async (folderId: string | null) => {
-      if (!selectedNote) return;
-      try {
-        await noteService.moveNoteToFolder(selectedNote.id, folderId);
-        setFolderFilter(folderId); //Después de mover, mostrar la carpeta destino.
-
-      } catch (error) {
-        console.error(error);
-        window.alert(
-          error instanceof Error
-            ? error.message : 'No se pudo mover la nota.',
+  
+  /** Guarda una captura concreta. Si llega otra edición, no marca como guardada la nueva. */
+  const persistSnapshot = useCallback(async (snapshot: DraftSnapshot) => {
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      let persistedId = snapshot.noteId;
+      if (persistedId) {
+        await noteService.updateNote(persistedId, {
+          title: snapshot.title,
+          content: snapshot.content,
+        });
+      } else {
+        const initialFolderId = typeof folderFilterRef.current === 'string'
+          ? folderFilterRef.current : null;
+        const created = await noteService.createNote(
+          snapshot.title, snapshot.content, initialFolderId,
         );
+        persistedId = created.id;
+        // Registrar el ID ANTES de sincronizar links. Evita duplicados si falla syncFromContent.
+        if (draftRef.current.session === snapshot.session) {
+          draftRef.current = { ...draftRef.current, noteId: persistedId };
+          setSelectedNoteId(persistedId);
+          const path = `/notes/${persistedId}`;
+          hydratedPathRef.current = path;
+          navigate(path, { replace: true });
+        }
       }
-    };
 
-  const handleOpenLinkedNote = (targetNoteId: string) => {
-    const target = notes.find((note) => note.id === targetNoteId);
-    if (!target) {
-      window.alert('⚠ El enlace está roto. La nota destino ya no existe.');
+      await interlinkService.syncFromContent(persistedId, snapshot.content);
+      if (draftRef.current.session === snapshot.session &&
+          draftRef.current.revision === snapshot.revision) {
+        draftRef.current = { ...draftRef.current, dirty: false };
+        setIsDirty(false);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  }, [navigate, setIsSaving, setSaveError, setSelectedNoteId, setIsDirty]);
+  
+  /** Espera cualquier save activo y persiste todas las revisiones hasta quedar al día. */
+  const flushDraft = useCallback(async (): Promise<boolean> => {
+    try {
+      while (true) {
+        if (savePromiseRef.current) {
+          await savePromiseRef.current;
+          continue;
+        }
+        const snapshot = { ...draftRef.current };
+        if (!snapshot.dirty) return true;
+        // Un borrador nuevo no se guarda hasta tener contenido real.
+        if (!snapshot.noteId && !hasRealContent(snapshot.content)) return false;
+
+        let task: Promise<void>;
+        task = persistSnapshot(snapshot).finally(() => {
+          if (savePromiseRef.current === task) savePromiseRef.current = null;
+        });
+        savePromiseRef.current = task;
+        await task;
+      }
+    } catch (error) {
+      console.error('Error guardando nota:', error);
+      setSaveError(error instanceof Error ? error.message : 'No se pudo guardar la nota.');
+      return false;
+    }
+  }, [persistSnapshot, setSaveError]);
+  
+  const saveBeforeLeaving = useCallback(async (): Promise<boolean> => {
+    cancelAutosaveTimer();
+    const snapshot = draftRef.current;
+    if (!snapshot.dirty) {
+      // También esperar un save que todavía esté en vuelo.
+      if (savePromiseRef.current) return flushDraft();
+      return true;
+    }
+    if (!snapshot.noteId && !hasRealContent(snapshot.content)) {
+      return window.confirm('Esta nota nueva no tiene contenido guardable. ¿Descartar el borrador?');
+    }
+    return flushDraft();
+  }, [cancelAutosaveTimer, flushDraft]);
+  
+  // Debounce: una única instancia, siempre en el componente dueño del editor.
+  useEffect(() => {
+    cancelAutosaveTimer();
+    if (!isDirty || viewMode === 'trash') return;
+    const timeout = setTimeout(() => {
+      if (saveTimeoutRef.current === timeout) saveTimeoutRef.current = null;
+      void flushDraft();
+    }, 1000);
+    saveTimeoutRef.current = timeout;
+    return () => {
+      clearTimeout(timeout);
+      if (saveTimeoutRef.current === timeout) saveTimeoutRef.current = null;
+    };
+  }, [
+    isDirty,
+    notesTitle,
+    notesContent,
+    selectedNoteId,
+    viewMode,
+    flushDraft, cancelAutosaveTimer
+  ]);
+  
+  const runTransition = useCallback(async (operation: () => Promise<void>) => {
+    if (transitionLockedRef.current) return;
+    transitionLockedRef.current = true;
+    setIsBusy(true);
+    try {
+      await operation();
+    } catch (error) {
+      console.error('Error en operación de notas:', error);
+      const message = error instanceof Error ? error.message : 'Ocurrió un error.';
+      setSaveError(message);
+      window.alert(message);
+    } finally {
+      transitionLockedRef.current = false;
+      setIsBusy(false);
+    }
+  }, [setSaveError]);
+
+  const navigateToNote = (note: Note, readOnly = false) => {
+    activateNote(note, readOnly);
+    const path = `/notes/${note.id}`;
+    hydratedPathRef.current = path;
+    navigate(path);
+    setSidebarOpen(false);
+  };
+
+  const handleNewNote = async () => runTransition(async () => {
+    if (!(await saveBeforeLeaving())) return;
+    clearEditor();
+    hydratedPathRef.current = '/notes';
+    navigate('/notes');
+    setSidebarOpen(false);
+  });
+
+  const handleSelectNote = async (note: Note) => runTransition(async () => {
+    // No rehidratar la nota abierta desde un objeto viejo del sidebar.
+    if (viewMode === 'notes' && draftRef.current.noteId === note.id) {
+      if (!(await saveBeforeLeaving())) return;
+      setIsReadMode(false);
+      setBackHistory([]);
+      setForwardHistory([]);
+      setSidebarOpen(false);
       return;
     }
-
-    if (selectedNoteId && selectedNoteId !== targetNoteId) {
-      setBackHistory((history) => [...history, selectedNoteId]);
+    if (viewMode === 'trash') {
+      if (!(await saveBeforeLeaving())) return;
+      activateNote(note);
+      setBackHistory([]);
+      setForwardHistory([]);
+      const path = `/trash/${note.id}`;
+      hydratedPathRef.current = path;
+      navigate(path);
+    } else {
+      if (!(await saveBeforeLeaving())) return;
+      navigateToNote(note);
+      setBackHistory([]);
+      setForwardHistory([]);
     }
+    setSidebarOpen(false);
+  });
 
-    setForwardHistory([]);
-    setSelectedNoteId(target.id);
-    setNotesTitle(target.title);
-    setNotesContent(target.content);
-    setIsDirty(false);
+  const handleNoteMoveToTrash = async (note: Note) => runTransition(async () => {
+    const isCurrent = draftRef.current.noteId === note.id && viewMode === 'notes';
+    if (isCurrent && !(await saveBeforeLeaving())) return;
+    await noteService.moveToTrash(note.id);
+    if (isCurrent) {
+      clearEditor();
+      hydratedPathRef.current = '/notes';
+      navigate('/notes', { replace: true });
+    }
+  });
 
-    //Links Notas entran en modo lectura.
-    setIsReadMode(true);
-    //setViewMode('notes');
-    navigate('/notes');
+  const handleRestore = async (id: string) => runTransition(async () => {
+    await noteService.restoreNote(id);
+    if (viewMode === 'trash' && draftRef.current.noteId === id) {
+      clearEditor();
+      hydratedPathRef.current = '/notes';
+      navigate('/notes', { replace: true });
+    }
+  });
+
+  const handleDeletePermanently = async (id: string) => {
+    if (!window.confirm('¿Eliminar esta nota definitivamente?')) return;
+    await runTransition(async () => {
+      await noteService.deletePermanently(id);
+      if (viewMode === 'trash' && draftRef.current.noteId === id) {
+        clearEditor();
+        hydratedPathRef.current = '/trash';
+        navigate('/trash', { replace: true });
+      }
+    });
+  };
+
+  const handleMoveNote = async (folderId: string | null) => runTransition(async () => {
+    const currentId = draftRef.current.noteId;
+    if (!currentId || !(await saveBeforeLeaving())) return;
+    await noteService.moveNoteToFolder(currentId, folderId);
+    selectFolder(folderId);
+  });
+
+  const handleOpenLinkedNote = (targetId: string) => {
+    void runTransition(async () => {
+      const target = notes.find(note => note.id === targetId);
+      if (!target) {
+        window.alert('⚠ El enlace está roto. La nota destino ya no existe.');
+        return;
+      }
+      if (!(await saveBeforeLeaving())) return;
+      const previousId = draftRef.current.noteId;
+      if (previousId === targetId) {
+        setIsReadMode(true);
+        return;
+      }
+      if (previousId && previousId !== targetId) {
+        setBackHistory(history => [...history, previousId]);
+      }
+      setForwardHistory([]);
+      navigateToNote(target, true);
+    });
   };
 
   const handleBack = () => {
-    if (backHistory.length === 0) return;
-
-    const previousId = backHistory[backHistory.length - 1];
-    const previous = notes.find((note) => note.id === previousId);
-    if (!previous) return;
-
-    if (selectedNoteId) {
-      setForwardHistory((history) => [selectedNoteId, ...history]);
-    }
-    setBackHistory((history) => history.slice(0, -1));
-
-    setSelectedNoteId(previous.id);
-    setNotesTitle(previous.title);
-    setNotesContent(previous.content);
-
-    setIsDirty(false);
-    setIsReadMode(true);
+    void runTransition(async () => {
+      const previousId = backHistory.at(-1);
+      const previous = notes.find(note => note.id === previousId);
+      if (!previous || !(await saveBeforeLeaving())) return;
+      const currentId = draftRef.current.noteId;
+      setBackHistory(history => history.slice(0, -1));
+      if (currentId) setForwardHistory(history => [currentId, ...history]);
+      navigateToNote(previous, true);
+    });
   };
 
   const handleForward = () => {
-    if (forwardHistory.length === 0) return;
-    const nextId = forwardHistory[0];
-    const next = notes.find((note) => note.id === nextId);
-    if (!next) return;
-
-    if (selectedNoteId) {
-      setBackHistory((history) => [...history, selectedNoteId]);
-    }
-    setForwardHistory((history) => history.slice(1));
-
-    setSelectedNoteId(next.id);
-    setNotesTitle(next.title);
-    setNotesContent(next.content);
-
-    setIsDirty(false);
-    setIsReadMode(true);
+    void runTransition(async () => {
+      const nextId = forwardHistory[0];
+      const next = notes.find(note => note.id === nextId);
+      if (!next || !(await saveBeforeLeaving())) return;
+      const currentId = draftRef.current.noteId;
+      setForwardHistory(history => history.slice(1));
+      if (currentId) setBackHistory(history => [...history, currentId]);
+      navigateToNote(next, true);
+    });
   };
 
-  if (
-    location.pathname !== '/notes' &&
-    location.pathname !== '/trash'
-  ) {
-    return <Navigate to="/notes" replace />;
-  }
+  useEffect(() => {
+    const path = location.pathname;
+    if (hydratedPathRef.current === path) return;
+    if (notesResult === undefined || deletedNotesResult === undefined) return;
+
+    let cancelled = false;
+    const hydrateFromRoute = async () => {
+      const previousPath = hydratedPathRef.current;
+      if (!(await saveBeforeLeaving())) {
+        if (!cancelled) navigate(previousPath ?? '/notes', { replace: true });
+        return;
+      }
+      if (cancelled) return;
+
+      if (routeNoteId) {
+        const source = viewMode === 'trash' ? deletedNotes : notes;
+        const target = source.find(note => note.id === routeNoteId);
+        if (!target) {
+          clearEditor();
+          hydratedPathRef.current = viewMode === 'trash' ? '/trash' : '/notes';
+          navigate(hydratedPathRef.current, { replace: true });
+          return;
+        }
+        activateNote(target);
+      } else {
+        clearEditor();
+      }
+      setBackHistory([]);
+      setForwardHistory([]);
+      hydratedPathRef.current = path;
+    };
+    void hydrateFromRoute();
+    return () => { cancelled = true; };
+  }, [
+    location.pathname,
+    routeNoteId,
+    viewMode,
+    notes,
+    deletedNotes,
+    notesResult,
+    deletedNotesResult,
+    saveBeforeLeaving,
+    navigate,
+    activateNote,
+    clearEditor,
+    setBackHistory,
+    setForwardHistory
+  ]);
+  
+  const waitingForContent = isDirty && !selectedNoteId && !hasRealContent(notesContent);
 
   return (
-    <AppShell
-      header={
-        <NotesHeader
-          onNewNote={handleNewNote}
-        />
-      }
-      sidebar={
-        <NotesSidebar
+    <main className="bg-(--app-bg) flex h-dvh flex-col text-(--text-basic)">
+      <NotesHeader
+        sidebar={sidebar}
+        onNewNote={() => { void handleNewNote(); }}
+      />
+
+      <section className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)]">
+        {sidebarOpen && (
+          <button
+            type="button"
+            aria-label="Cerrar explorador"
+            onClick={() => sidebar.close()}
+            className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          />
+        )}
+
+        <MenuSidebar
           viewMode={viewMode}
           notes={visibleNotes}
           deletedNotes={deletedNotes}
@@ -313,172 +497,50 @@ export function NoteManager() {
           selectedNoteId={selectedNoteId}
           folderFilter={folderFilter}
           tagFilter={tagFilter}
+          isSidebarOpen={sidebarOpen}
           onSelectFolder={setFolderFilter}
           onSelectTag={setTagFilter}
           onSelectNote={handleSelectNote}
+          onMoveNoteToTrash={handleNoteMoveToTrash}
         />
-      }
-    >
-      <div className="min-h-screen bg-gray-50 text-gray-900">
-        <div className="">
-          {/* <aside /> */}
 
-          <main className="min-w-0">
-            {selectedNote && (
-              <div className="mb-4 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={backHistory.length === 0}
-                  onClick={handleBack}
-                  className="rounded border px-3 py-1 disabled:cursor-not-allowed disabled:opacity-40 hover:bg-gray-100"
-                >
-                  ← Atrás
-                </button>
+        <NoteContent
+          viewMode={viewMode}
+          notes={notes}
+          deletedNotes={deletedNotes}
+          folders={folders}
+          tags={tags}
 
-                <button
-                  type="button"
-                  disabled={forwardHistory.length === 0}
-                  onClick={handleForward}
-                  className="rounded border px-3 py-1 disabled:cursor-not-allowed disabled:opacity-40 hover:bg-gray-100"
-                >
-                  Adelante →
-                </button>
+          selectedNoteId={selectedNoteId}
 
-                <button
-                  type="button"
-                  onClick={() => setIsReadMode((value) => !value)}
-                  className="ml-auto rounded border px-3 py-1 hover:bg-gray-100"
-                >
-                  {isReadMode ? '✏️ Editar' : '👁 Modo lectura'}
-                </button>
-              </div>
-            )}
+          notesTitle={notesTitle}
+          notesContent={notesContent}
 
-            {viewMode === 'notes' && (
-              <>
-                <section className="mb-4 flex flex-col gap-4 md:flex-row md:items-end">
-                  <div className="flex-1">
-                    <label htmlFor="title" className="mb-1 block text-sm font-medium">Título</label>
+          isDirty={isDirty}
+          isSaving={isSaving}
+          isReadMode={isReadMode}
+          isBusy={isBusy}
 
-                    <input
-                      id="title"
-                      value={notesTitle}
-                      readOnly={isReadMode}
-                      onChange={(event) => handleTitleChange(event.target.value)}
-                      placeholder="Título de la nota"
-                      className="w-full rounded-md border px-3 py-2 outline-none focus:border-violet-500"
-                    />
-                  </div>
+          saveError={saveError}
+          waitingForContent={waitingForContent}
+          
+          backHistory={backHistory}
+          forwardHistory={forwardHistory}
+          editorEpoch={editorEpoch}
+          onTitleChange={editTitle}
+          onContentChange={editContent}
+          onToggleReadMode={() => setIsReadMode(v => !v)}
 
-                  {selectedNote && (
-                    <div className="w-full md:w-56">
-                      <label htmlFor="folder" className="mb-1 block text-sm font-medium">
-                        Carpeta
-                      </label>
-
-                      <select
-                        id="folder"
-                        value={selectedNote.folderId ?? ''}
-                        disabled={isReadMode}
-                        onChange={(event) => {
-                          const value = event.target.value;
-                          void handleMoveNote(value || null);
-                        }}
-                        className="w-full rounded-md border bg-white px-3 py-2 outline-none focus:border-violet-500"
-                      >
-                        <option value="">Sin carpeta</option>
-                        {folders.map(
-                          (folder) => (
-                            <option key={folder.id} value={folder.id}>
-                              {folder.name}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                    </div>
-                  )}
-
-                  {selectedNote && (
-                    <NoteTags noteId={selectedNote.id} tags={tags} />
-                  )}
-
-                  <div className="mb-4" />
-                </section>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Contenido
-                  </label>
-                  <NoteEditor
-                    content={notesContent}
-                    onChange={handleContentChange}
-                    editable={!isReadMode}
-                    notes={notes}
-                    onOpenNote={handleOpenLinkedNote}
-                  />
-                </div>
-                <div className="mt-4 flex items-center justify-between gap-3">
-                  <p className="text-sm text-gray-500">
-                    Estado:{' '}
-                    {isSaving
-                      ? 'Guardando...'
-                      : isDirty
-                        ? 'Cambios pendientes'
-                        : 'Guardado'}
-                  </p>
-
-                  {selectedNote && (
-                    <button
-                      type="button"
-                      onClick={handleMoveToTrash}
-                      className="rounded-md border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
-                    >
-                      Enviar a papelera
-                    </button>
-                  )}
-                </div>
-
-                {brokenLinks.length > 0 && (
-                  <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
-                    ⚠ Esta nota contiene{' '}
-                    {brokenLinks.length}
-                    {' '}enlace{brokenLinks.length === 1 ? '' : 's'}
-                    {' '}roto{brokenLinks.length === 1 ? '' : 's'}.
-                  </div>
-                )}
-              </>
-            )}
-
-            {viewMode === 'trash' &&
-              selectedDeletedNote && (
-                <>
-                  <h2 className="mb-4 text-xl font-semibold">{selectedDeletedNote.title}</h2>
-                  <NoteEditor
-                    content={selectedDeletedNote.content}
-                    editable={false}
-                  />
-                  <div className="mt-4 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleRestore(selectedDeletedNote.id)}
-                      className="rounded bg-violet-600 px-4 py-2 text-white"
-                    >
-                      Restaurar
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDeletePermanently(selectedDeletedNote.id)}
-                      className="rounded border border-red-300 px-4 py-2 text-red-600"
-                    >
-                      Eliminar definitivamente
-                    </button>
-                  </div>
-                </>
-              )}
-          </main>
-        </div>
-      </div>
-    </AppShell>
+          onBack={handleBack}
+          onForward={handleForward}
+          
+          onMoveToTrash={handleNoteMoveToTrash}
+          onRestore={handleRestore}
+          onDeletePermanently={handleDeletePermanently}
+          onMoveNote={handleMoveNote}
+          onOpenLinkedNote={handleOpenLinkedNote}
+        />
+      </section>
+    </main>
   );
 }
