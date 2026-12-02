@@ -107,5 +107,5 @@ export function ToolbarMenuItem({
 }
 
 export function ToolbarSeparator() {
-  return <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-(--border-default) sm:block" />;
+  return <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-(--border-normal) sm:block" />;
 }

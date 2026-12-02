@@ -62,10 +62,10 @@
 
   /* Layout */
   --app-bg: var(--color-gray-300);
-  --sidebar-bg: var(--color-gray-100);
+  --sidebar-bg: var(--color-gray-200);
   --header-bg: var(--color-gray-600);
   --surface-bg: var(--color-white);
-  --surface-hover: var(--color-gray-200);
+  --surface-hover: var(--color-gray-300);
 
   /* Text */
   --text-primary: var(--color-gray-900);
@@ -98,7 +98,8 @@
 
   /* Borders */
   --border-default: var(--color-gray-200);
-  --border-strong: var(--color-gray-300);
+  --border-normal: var(--color-gray-300);
+  --border-strong: var(--color-gray-400);
 
   /* Focus */
   --color-focus: var(--color-primary-600);
@@ -112,7 +113,7 @@
   /* Editor - TipTap */
   --color-editor-bg: var(--color-white);
   --color-editor-text: var(--color-gray-900);
-  --color-editor-border: var(--color-gray-200);
+  --color-editor-border: var(--color-gray-400);
 
   /* Code */
   --color-code-bg: var(--color-gray-100);
@@ -285,13 +286,8 @@ button:disabled {
    ===================================== */
 .tiptap {
   /* Escala fluida: cómoda en mobile y sin crecer de más en pantallas grandes. */
-  font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
-  line-height: 1.7;
-  min-height: 45dvh;
-  padding: 0.75rem 0 2rem;
-  color: var(--color-editor-text);
+  width: 100%;
   outline: none;
-  caret-color: var(--color-focus);
   overflow-wrap: anywhere;
 }
 
@@ -330,7 +326,7 @@ button:disabled {
 /* Blockquote */
 .tiptap blockquote {
   border-left: 3px solid var(--color-blockquote-border);
-  padding-left: 12px;
+  padding-left: 10px;
   color: var(--color-blockquote-text);
 }
 
@@ -362,7 +358,7 @@ button:disabled {
 
 /* Separador de escena */
 .tiptap hr {
-  margin: 1.5em 0;
+  margin: 1em 0;
   border: 0;
   border-top: 1px solid var(--color-editor-border);
 }

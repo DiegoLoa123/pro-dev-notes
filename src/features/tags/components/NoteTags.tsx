@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Check, Hash, Plus, Tag as TagIcon, X } from 'lucide-react';
 
-import { Popover } from '../../../shared/components/Popover';
+import { Popover } from '../../../shared/UI/Popover';
 import type { Tag } from '../domain/Tag';
 import { tagService } from '../services/tag.service';
 
@@ -47,24 +48,7 @@ export function NoteTags({ noteId, tags }: Readonly<NoteTagsProps>) {
   };
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Etiquetas de la nota">
-      {noteTags.map((tag) => (
-        <span
-          key={tag.id}
-          className="inline-flex max-w-full items-center gap-0.5 rounded-full bg-(--item-selected-bg) py-0.5 pr-1 pl-2 text-xs font-medium text-(--item-selected-text)"
-        >
-          <span className="truncate">#{tag.name}</span>
-          <button
-            type="button"
-            aria-label={`Quitar etiqueta ${tag.name}`}
-            onClick={() => { void toggleTag(tag, false); }}
-            className="grid size-5 place-items-center rounded-full hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-(--color-focus)"
-          >
-            <X size={12} aria-hidden="true" />
-          </button>
-        </span>
-      ))}
-
+    <div className="flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label="Etiquetas de la nota">
       <Popover
         panelWidth={240}
         trigger={({ open, toggle }) => (
@@ -73,9 +57,14 @@ export function NoteTags({ noteId, tags }: Readonly<NoteTagsProps>) {
             aria-haspopup="dialog"
             aria-expanded={open}
             onClick={toggle}
-            className="inline-flex items-center gap-1 rounded-full border border-dashed border-(--border-strong) px-2.5 py-1 text-xs font-medium text-(--text-secondary) hover:border-(--color-focus) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-(--color-focus)"
+            className="
+              group inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs
+              font-medium text-(--text-secondary) hover:text-(--color-focus) border-2
+              border-dotted hover:border-solid focus-visible:border-solid border-(--border-strong)
+              hover:border-(--color-focus) focus-visible:border-(--color-focus) outline-none
+            "
           >
-            <TagIcon size={13} aria-hidden="true" />
+            <TagIcon size={13} aria-hidden="true" className='group-hover:fill-current'/>
             {noteTags.length === 0 ? 'Añadir etiqueta' : 'Etiquetas'}
           </button>
         )}
@@ -94,7 +83,7 @@ export function NoteTags({ noteId, tags }: Readonly<NoteTagsProps>) {
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={(event) => { void toggleTag(tag, event.target.checked); }}
+                          onChange={(e) => { void toggleTag(tag, e.target.checked); }}
                           className="sr-only peer"
                         />
                         <span className="grid size-4 shrink-0 place-items-center rounded border border-(--border-strong) text-(--btn-1-text) peer-checked:border-(--btn-1-bg) peer-checked:bg-(--btn-1-bg) peer-focus-visible:outline-2 peer-focus-visible:outline-(--color-focus)">
@@ -129,6 +118,31 @@ export function NoteTags({ noteId, tags }: Readonly<NoteTagsProps>) {
           </div>
         )}
       </Popover>
+      
+      {noteTags.map((tag) => (
+        <Link
+          key={tag.id}
+          to='#'
+          aria-label={`Quitar etiqueta ${tag.name}`}
+          className="
+            inline-flex max-w-full items-center gap-0.5 rounded-md bg-(--item-selected-bg)
+            py-0.5 pr-0 pl-1.5 text-xs font-medium text-(--item-selected-text) outline-none
+            border-2 border-(--btn-4-bg) hover:border-(--color-focus) focus-visible:border-(--color-focus)
+          "
+        >
+          <span className="truncate">#{tag.name}</span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              void toggleTag(tag, false);
+            }}
+            className="grid size-5 rounded-full place-items-center hover:bg-black/20 focus-visible:bg-black/20 outline-none"
+          >
+            <X size={12} aria-hidden="true" />
+          </button>
+        </Link>
+      ))}
     </div>
   );
 }

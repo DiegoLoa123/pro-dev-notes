@@ -49,7 +49,7 @@ export default function NoteContent({
       aria-label="Contenido de la nota"
       className="min-h-0 min-w-0 overflow-x-hidden overflow-y-auto bg-(--surface-bg) text-(--text-primary)"
     >
-      <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col gap-4 px-3 py-4 sm:px-6 lg:px-10 lg:py-6">
+      <div className="flex min-h-full w-full flex-col gap-1 py-2 md:py-4 md:p-3 lg:p-7">
         {viewMode === 'notes' && (
           <>
             <NoteHeader

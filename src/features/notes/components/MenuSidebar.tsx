@@ -78,9 +78,8 @@ export default function MenuSidebar({
 
   return (
     <aside
-      //className='flex min-h-0 flex-col gap-2 bg-(--sidebar-bg) p-3'
       className={[
-        'flex min-h-0 flex-col gap-2 bg-(--sidebar-bg) p-3',
+        'flex min-h-0 flex-col gap-2 bg-(--sidebar-bg) p-2 md:p-3',
         'fixed inset-y-0 left-0 z-40 h-dvh w-[min(86vw,320px)] shadow-xl transition-transform duration-200',
         'lg:static lg:z-auto lg:h-auto lg:w-auto lg:translate-x-0 lg:shadow-none',
         isSidebarOpen ? 'translate-x-0' : '-translate-x-full',
@@ -102,31 +101,32 @@ export default function MenuSidebar({
           </div>
         </Link>
         {/* 
-        <div className="flex items-center gap-1.5">
-          <Link
-            to="#"
-            className='group flex flex-1 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)'
-          >
-            <span className="bg-(--btn-2-bg) grid size-9 place-items-center rounded-md text-(--item-selected-text)" aria-hidden="true">
-              <Landmark size={20} />
-            </span>
-            <div>
-              <span className="flex items-center gap-1 text-sm font-semibold text-(--text-primary) group-hover:text-(--color-focus)">
-                Mi espacio
+          <div className="flex items-center gap-1.5">
+            <Link
+              to="#"
+              className='group flex flex-1 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus)'
+            >
+              <span className="bg-(--btn-2-bg) grid size-9 place-items-center rounded-md text-(--item-selected-text)" aria-hidden="true">
+                <Landmark size={20} />
               </span>
-              <span className="block truncate text-[11px] text-(--text-muted)">Pro Dev Notes</span>
-            </div>
-          </Link>
+              <div>
+                <span className="flex items-center gap-1 text-sm font-semibold text-(--text-primary) group-hover:text-(--color-focus)">
+                  Mi espacio
+                </span>
+                <span className="block truncate text-[11px] text-(--text-muted)">Pro Dev Notes</span>
+              </div>
+            </Link>
 
-          <button
-            type="button"
-            //onClick={onClose}
-            aria-label="Cerrar explorador"
-            className="grid p-2 place-items-center rounded-md bg-(--app-bg) hover:bg-(--header-bg) hover:text-white"
-          >
-            <PanelLeftClose size={20} />
-          </button>
-        </div> */}
+            <button
+              type="button"
+              //onClick={onClose}
+              aria-label="Cerrar explorador"
+              className="grid p-2 place-items-center rounded-md bg-(--app-bg) hover:bg-(--header-bg) hover:text-white"
+            >
+              <PanelLeftClose size={20} />
+            </button>
+          </div>
+        */}
 
         <hr className='border-(--color-blockquote-border)'/>
         <label className='flex items-center rounded-md bg-(--surface-bg) shadow-sm shadow-(color:--shadow-1)'>
@@ -146,30 +146,38 @@ export default function MenuSidebar({
           </button>
         </label>
 
-        <button
-          type="button"
+        <Link
+          to='#'
           //onClick={selectAll}
           className="bg-(--btn-4-bg) hover:bg-(--btn-4-hover) text-sm text-left text-(--item-selected-text) hover:text-white w-full flex items-center gap-2 px-2 py-1.5 rounded-md"
         >
           <File size={17} aria-hidden="true" className='fill-current'/>
           <span className="flex-1">Todas las notas</span>
           <span className="text-sm">({notes.length})</span>
-        </button>
+        </Link>
 
-        <button
-          type="button"
+        <Link
+          to='#'
           //onClick={selectAll}
           className="bg-(--btn-4-bg) hover:bg-(--btn-4-hover) text-sm text-left text-(--item-selected-text) hover:text-white w-full flex items-center gap-2 px-2 py-1.5 rounded-md"
         >
           <Heart size={17} aria-hidden="true" className='fill-current'/>
           <span className="flex-1">Favoritos</span>
           <span className="text-sm">(0)</span>
-        </button>
+        </Link>
 
         <hr className='border-(--color-blockquote-border)'/>
       </div>
 
-      <div className="-mx-3 min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-1" role="region" aria-label="Carpetas y etiquetas" tabIndex={0}>
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label="Carpetas y etiquetas"
+        className={[
+          '-mx-3 min-h-0 flex-1 space-y-2 px-3 py-1',
+            isSidebarOpen ? 'overflow-y-auto' : 'overflow-y-hidden',
+        ].join(' ')}
+      >
         <FolderSidebar
           folders={folders}
           notes={notes}

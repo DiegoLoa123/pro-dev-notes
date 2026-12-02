@@ -192,7 +192,14 @@ export function NoteEditor({
         </div>
       )}
 
-      <EditorContent editor={editor} className="min-w-0" />
+      <EditorContent
+        editor={editor}
+        className={[
+          'flex min-w-0 min-h-[45dvh] leading-normal p-1 md:p-2 mt-2 mb-3',
+          'md:rounded-md border-y lg:border border-(--border-normal)',
+          'shadow-[0_0_5px_5px_var(--shadow-1)] lg:shadow-md shadow-(color:--shadow-1)'
+        ].join(" ")}
+      />
 
       <div className="sticky bottom-0 z-10 -mx-3 border-t border-(--border-default) bg-(--surface-bg) px-3 py-1.5 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
         <EditorStatusBar editor={editor} />

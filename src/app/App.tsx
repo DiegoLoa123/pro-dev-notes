@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { NoteManager } from "../features/notes/components/NoteManager";
-import { NotFoundPage } from "../shared/components/NotFoundPage";
+import { NotFoundPage } from "../shared/UI/NotFoundPage";
 
 function App() {
   return (

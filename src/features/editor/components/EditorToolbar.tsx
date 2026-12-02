@@ -7,7 +7,7 @@ import {
   Strikethrough, Underline, Undo2,
 } from 'lucide-react';
 
-import { Popover } from '../../../shared/components/Popover';
+import { Popover } from '../../../shared/UI/Popover';
 import { HIGHLIGHT_COLORS, TEXT_COLORS } from '../constants/palette';
 import type { PaletteColor } from '../constants/palette';
 import {
@@ -95,7 +95,11 @@ export function EditorToolbar({ editor, searchOpen, onToggleSearch }: Readonly<E
       .run();
 
   return (
-    <div role="toolbar" aria-label="Formato de texto" className="flex flex-wrap items-center gap-0.5">
+    <div
+      role="toolbar"
+      aria-label="Formato de texto"
+      className="bg-(--sidebar-bg) flex flex-wrap items-center gap-0.5"
+    >
       <ToolbarButton icon={Undo2} label="Deshacer" shortcut="Ctrl+Z" disabled={!state.canUndo} onClick={() => run().undo().run()} />
       <ToolbarButton icon={Redo2} label="Rehacer" shortcut="Ctrl+Y" disabled={!state.canRedo} onClick={() => run().redo().run()} />
 

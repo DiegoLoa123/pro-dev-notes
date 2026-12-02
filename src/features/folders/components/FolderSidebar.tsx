@@ -7,7 +7,7 @@ import type { Note } from '../../notes/domain/Note';
 
 import { noteService } from '../../notes/services/note.service';
 import { folderService } from '../services/folder.service';
-import { ActionDropdown } from "../../../shared/components/ActionDropdown";
+import { ActionDropdown } from "../../../shared/UI/ActionDropdown";
 
 interface FolderSidebarProps {
   folders: Folder[];
@@ -157,19 +157,19 @@ export function FolderSidebar({
   };
 
   const renderNote = (note: Note): ReactNode => {
-    const selected = selectedNoteId === note.id;
-    const noteStyle = "shrink-0 opacity-70 " + (selected ? "fill-current" : "");
-    const bgStyle = "flex items-center rounded-md " +
-      (selected
+    const isSelected = selectedNoteId === note.id;
+    const noteStyle = "shrink-0 opacity-70 " + (isSelected ? "fill-current" : "");
+    const bgSelected = isSelected
         ? 'bg-violet-200 font-medium text-purple-900'
-        : 'bg-(--btn-3-bg) hover:bg-(--btn-3-hover)');
+        : 'bg-(--btn-3-bg) hover:bg-(--btn-3-hover)';
+    const bgStyle = "flex min-w-0 items-center rounded-md " + bgSelected;
     return (
       <div className={bgStyle}>
         <button
           type="button"
           onClick={() => onSelectNote(note)}
-          aria-current={selected ? 'page' : undefined}
-          className='flex w-full items-center gap-2 text-left text-sm pl-2 py-1'
+          aria-current={isSelected ? 'page' : undefined}
+          className='flex min-w-0 flex-1 items-center gap-2 text-left text-sm pl-2 py-1'
         >
           <FileText size={15} className={noteStyle} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">{note.title || 'Sin título'}</span>
@@ -228,7 +228,7 @@ export function FolderSidebar({
             label={`Opciones de carpeta ${folder.name}`}
             title={folder.name}
             items={[
-              { id: 'view', label: 'Visitar', icon: <Eye/>, onSelect: () => console.log("visitar") },
+              //{ id: 'view', label: 'Visitar', icon: <Eye/>, onSelect: () => console.log("visitar") },
               { id: 'create', label: 'Nueva subcarpeta', icon: '📁', onSelect: () => handleFolderCreate(folder.id) },
               { id: 'rename', label: 'Renombrar', icon: '✏️', onSelect: () => handleFolderRename(folder) },
               { id: 'separator', type: 'separator' },
